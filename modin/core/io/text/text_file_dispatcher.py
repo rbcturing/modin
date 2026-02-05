@@ -264,8 +264,11 @@ class TextFileDispatcher(FileDispatcher):
         read_rows_counter = 0
         outside_quotes = True
 
+        # When pre_reading, one split is used for the pre-read chunk; the rest of
+        # the file should be split into (num_partitions - 1) ranges so that
+        # total number of splits equals num_partitions.
         if num_partitions is None:
-            num_partitions = NPartitions.get() - 1 if pre_reading else NPartitions.get()
+            num_partitions = NPartitions.get()
 
         rows_skipper = cls.rows_skipper_builder(
             f, quotechar, is_quoting=is_quoting, encoding=encoding, newline=newline
@@ -588,7 +591,7 @@ class TextFileDispatcher(FileDispatcher):
                     if len(column_names) > (column_chunksize * (i + 1))
                     else (
                         0
-                        if len(column_names) < (column_chunksize * i)
+                        if len(column_names) <= (column_chunksize * i)
                         else len(column_names) - (column_chunksize * i)
                     )
                 )
@@ -643,7 +646,7 @@ class TextFileDispatcher(FileDispatcher):
                 func=func,
                 f_args=partition_args,
                 f_kwargs=partition_kwargs,
-                num_returns=partition_kwargs.get("num_splits") + 2,
+                num_returns=len(splits) + 2,
             )
         return partition_ids, index_ids, dtypes_ids
 
@@ -1105,7 +1108,7 @@ class TextFileDispatcher(FileDispatcher):
 
             splits, pd_df_metadata_temp = cls.partitioned_file(
                 f,
-                num_partitions=NPartitions.get(),
+                num_partitions=None if pre_reading else NPartitions.get(),
                 nrows=kwargs["nrows"] if not should_handle_skiprows else None,
                 skiprows=skiprows_partitioning,
                 quotechar=quotechar,

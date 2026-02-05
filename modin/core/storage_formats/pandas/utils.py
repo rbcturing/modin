@@ -50,6 +50,9 @@ def compute_chunksize(axis_len: int, num_splits: int, min_block_size: int) -> in
             f"'min_block_size' should be int > 0, passed: {min_block_size=}"
         )
 
+    if axis_len <= 0:
+        return 0
+
     chunksize = axis_len // num_splits
     if axis_len % num_splits:
         chunksize += 1

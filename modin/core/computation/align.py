@@ -114,7 +114,8 @@ def _align_core(terms):
                 axes[ax] = axes[ax].union(itm)
 
     for i, ndim in ndims.items():
-        for axis, items in zip(range(ndim), axes):
+        for axis in range(ndim):
+            items = axes[naxes - 1 - axis] if (ndim == 1 and naxes > 1) else axes[axis]
             ti = terms[i].value
 
             if hasattr(ti, "reindex"):

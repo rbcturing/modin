@@ -97,7 +97,7 @@ class SQLDispatcher(FileDispatcher):
         partition_ids = [None] * num_partitions
         index_ids = [None] * num_partitions
         dtypes_ids = [None] * num_partitions
-        limit = math.ceil(row_cnt / num_partitions)
+        limit = row_cnt // num_partitions
         for part in range(num_partitions):
             offset = part * limit
             query = con.partition_query(sql, limit, offset)
