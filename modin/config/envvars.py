@@ -309,10 +309,6 @@ class Engine(
 
         cls._warn_if_deprecated()
 
-        # First, check if we've already set the engine value.
-        if cls._value is not _UNSET:
-            return cls._value
-
         engine_config_value = cls._get_value_from_config()
         backend_config_value = Backend._get_value_from_config()
 
@@ -866,7 +862,7 @@ class NPartitions(EnvironmentVariable, type=int):
         -------
         int
         """
-        return CpuCount.get()
+        return CpuCount._get_default()
 
     @classmethod
     def get(cls) -> int:
@@ -942,9 +938,9 @@ class ProgressBar(EnvironmentVariable, type=bool):
         value : bool
             Config value to set.
         """
+        super().put(value)
         if value and BenchmarkMode.get():
             raise ValueError("ProgressBar isn't compatible with BenchmarkMode")
-        super().put(value)
 
 
 class BenchmarkMode(EnvironmentVariable, type=bool):

@@ -1679,7 +1679,12 @@ class PandasDataframePartitionManager(
                     part_size = (
                         remote_part.length() if axis == 0 else remote_part.width()
                     )
-                    shapes_container[part_idx] = part_size
+                    write_idx = (
+                        part_idx + 1
+                        if part_idx + 1 < len(shapes_container)
+                        else part_idx
+                    )
+                    shapes_container[write_idx] = part_size
                 indexer = range(*indexer.indices(part_size))
             return len(indexer)
 

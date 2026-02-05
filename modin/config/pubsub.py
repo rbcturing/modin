@@ -133,7 +133,7 @@ _TYPE_PARAMS = {
         help="a string",
     ),
     bool: TypeDescriptor(
-        decode=lambda value: value.strip().lower() in {"true", "yes", "1"},
+        decode=lambda value: value.strip().lower() == "true",
         normalize=bool,
         verify=lambda value: isinstance(value, bool)
         or (

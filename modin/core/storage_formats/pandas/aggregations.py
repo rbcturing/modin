@@ -65,7 +65,7 @@ class CorrCovBuilder:
             if not numeric_only and qc.frame_has_materialized_columns:
                 new_index, new_columns = (
                     qc._modin_frame.copy_columns_cache(),
-                    qc._modin_frame.copy_columns_cache(),
+                    qc._modin_frame.copy_index_cache(),
                 )
                 new_dtypes = pandas.Series(
                     np.repeat(pandas.api.types.pandas_dtype("float"), len(new_columns)),
