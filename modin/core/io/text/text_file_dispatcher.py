@@ -541,7 +541,10 @@ class TextFileDispatcher(FileDispatcher):
         elif isinstance(header, int):
             header_size += header + 1
         elif hasattr(header, "__iter__") and not isinstance(header, str):
-            header_size += max(header) + 1
+            if len(header) == 0:
+                header_size += 1
+            else:
+                header_size += max(header) + 1
 
         return header_size
 
@@ -602,6 +605,7 @@ class TextFileDispatcher(FileDispatcher):
     @classmethod
     def preprocess_func(cls):  # noqa: RT01
         """Prepare a function for transmission to remote workers."""
+        cls._parse_func = None
         if cls._parse_func is None:
             cls._parse_func = cls.put(cls.parse)
         return cls._parse_func

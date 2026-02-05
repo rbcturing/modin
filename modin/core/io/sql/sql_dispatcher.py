@@ -27,6 +27,7 @@ import pandas
 from modin.config import NPartitions, ReadSqlEngine
 from modin.core.io.file_dispatcher import FileDispatcher
 from modin.db_conn import ModinDatabaseConnection
+from modin.logging import get_logger
 
 
 class SQLDispatcher(FileDispatcher):
@@ -98,6 +99,7 @@ class SQLDispatcher(FileDispatcher):
         index_ids = [None] * num_partitions
         dtypes_ids = [None] * num_partitions
         limit = math.ceil(row_cnt / num_partitions)
+        get_logger().debug("read_sql connection: %s", getattr(con, "args", con))
         for part in range(num_partitions):
             offset = part * limit
             query = con.partition_query(sql, limit, offset)

@@ -158,6 +158,7 @@ class FileDispatcher(ClassLogger, modin_layer="CORE-IO", log_level=LogLevel.DEBU
         try:
             query_compiler = cls._read(*args, **kwargs)
         except ModinAssumptionError as err:
+            # Fallback to single-worker; original exception not propagated to caller
             param_name = "path_or_buf" if "path_or_buf" in kwargs else "fname"
             fname = kwargs.pop(param_name)
             return cls.single_worker_read(fname, *args, reason=str(err), **kwargs)

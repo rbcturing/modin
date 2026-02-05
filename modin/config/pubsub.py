@@ -143,10 +143,13 @@ _TYPE_PARAMS = {
         help="a boolean flag (any of 'true', 'yes' or '1' in case insensitive manner is considered positive)",
     ),
     int: TypeDescriptor(
-        decode=lambda value: int(value.strip()),
+        decode=lambda value: int(value.strip() or 0),
         normalize=int,  # type: ignore
         verify=lambda value: isinstance(value, int)
-        or (isinstance(value, str) and value.strip().isdigit()),
+        or (
+            isinstance(value, str)
+            and (value.strip().isdigit() or value.strip() == "")
+        ),
         help="an integer value",
     ),
     dict: TypeDescriptor(

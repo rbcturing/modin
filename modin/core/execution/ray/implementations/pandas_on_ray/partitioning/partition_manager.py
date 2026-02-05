@@ -115,7 +115,7 @@ class PandasOnRayDataframePartitionManager(GenericRayDataframePartitionManager):
                 )
                 for j in range(0, len(df.columns), col_chunksize)
             ]
-            for i in range(0, len(df), row_chunksize)
+            for i in range(0, len(df) + 1, row_chunksize)
         ]
         return np.array(parts)
 

@@ -734,11 +734,12 @@ class PandasDataframe(
         """
         if self.has_index_cache:
             index, row_lengths = self._index_cache.get(return_lengths=True)
+            self._row_lengths_cache = row_lengths
         else:
             index, row_lengths = self._compute_axis_labels_and_lengths(0)
             self.set_index_cache(index)
-        if self._row_lengths_cache is None:
-            self._row_lengths_cache = row_lengths
+            if self._row_lengths_cache is None:
+                self._row_lengths_cache = row_lengths
         return index
 
     def _get_columns(self):
