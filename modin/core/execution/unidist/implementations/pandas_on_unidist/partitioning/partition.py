@@ -144,10 +144,16 @@ class PandasOnUnidistDataframePartition(PandasDataframePartition):
 
         # GH#4732 if we already have evaluated width/length cached as ints,
         #  don't overwrite that cache with non-evaluated values.
-        if not isinstance(self._length_cache, int):
-            self._length_cache = new_length
-        if not isinstance(self._width_cache, int):
-            self._width_cache = new_width
+        if len(call_queue) == 1:
+            if not isinstance(self._length_cache, int):
+                self._length_cache = new_width
+            if not isinstance(self._width_cache, int):
+                self._width_cache = new_length
+        else:
+            if not isinstance(self._length_cache, int):
+                self._length_cache = new_length
+            if not isinstance(self._width_cache, int):
+                self._width_cache = new_width
 
     def wait(self):
         """Wait completing computations on the object wrapped by the partition."""

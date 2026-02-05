@@ -412,10 +412,6 @@ class TextFileDispatcher(FileDispatcher):
         if isinstance(iterator, CustomNewlineIterator):
             iterator.seek()
 
-        # case when EOF
-        if not outside_quotes:
-            rows_read += 1
-
         return outside_quotes, rows_read
 
     @classmethod
@@ -1097,6 +1093,7 @@ class TextFileDispatcher(FileDispatcher):
             **(kwargs.get("storage_options", None) or {}),
         ) as f:
             old_pos = f.tell()
+            # fio shares the underlying f; OpenFile.__exit__ closes f so no need to close fio
             fio = io.TextIOWrapper(f, encoding=encoding, newline="")
             newline, quotechar = cls.compute_newline(
                 fio, encoding, kwargs.get("quotechar", '"')

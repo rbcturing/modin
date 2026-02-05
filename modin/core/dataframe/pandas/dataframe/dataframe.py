@@ -880,7 +880,7 @@ class PandasDataframe(
         if (
             self.has_materialized_index
             and len(self.index) == 0
-            or self.has_materialized_columns
+            and self.has_materialized_columns
             and len(self.columns) == 0
             or sum(self.row_lengths) == 0
             or sum(self.column_widths) == 0

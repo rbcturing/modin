@@ -504,7 +504,10 @@ def context(**config: dict[str, Any]) -> Iterator[None]:
         yield
     finally:
         for var, val in old_values.items():
-            var.put(val)
+            try:
+                var.put(val)
+            except Exception:
+                pass
 
 
 __all__ = ["Parameter", "context"]

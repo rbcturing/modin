@@ -162,7 +162,6 @@ class EnvWithSibilings(
                     # filter potential future warnings of the sibling
                     warnings.filterwarnings("ignore", category=FutureWarning)
                     cls._sibling().put(value)
-            finally:
                 cls._update_sibling = True
 
 

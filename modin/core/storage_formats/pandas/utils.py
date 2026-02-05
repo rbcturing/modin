@@ -176,7 +176,7 @@ def get_length_list(axis_len: int, num_splits: int, min_block_size: int) -> list
         (
             chunksize
             if (i + 1) * chunksize <= axis_len
-            else max(0, axis_len - i * chunksize)
+            else max(0, axis_len - (i + 1) * chunksize)
         )
         for i in range(num_splits)
     ]
