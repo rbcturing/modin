@@ -50,6 +50,8 @@ def compute_chunksize(axis_len: int, num_splits: int, min_block_size: int) -> in
             f"'min_block_size' should be int > 0, passed: {min_block_size=}"
         )
 
+    if axis_len == 0:
+        return 0
     chunksize = axis_len // num_splits
     if axis_len % num_splits:
         chunksize += 1
@@ -176,7 +178,7 @@ def get_length_list(axis_len: int, num_splits: int, min_block_size: int) -> list
         (
             chunksize
             if (i + 1) * chunksize <= axis_len
-            else max(0, axis_len - i * chunksize)
+            else max(0, axis_len - (i + 1) * chunksize)
         )
         for i in range(num_splits)
     ]
@@ -258,7 +260,7 @@ def merge_partitioning(left, right, axis=1):
                 MinRowPartitionSize.get() if axis == 0 else MinColumnPartitionSize.get()
             ),
         )
-        return ceil(res_shape / chunk_size)
+        return max(len(lshape), len(rshape))
     else:
         lsplits = left._partitions.shape[axis]
         rsplits = right._partitions.shape[axis]

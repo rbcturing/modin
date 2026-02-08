@@ -737,8 +737,7 @@ class PandasDataframe(
         else:
             index, row_lengths = self._compute_axis_labels_and_lengths(0)
             self.set_index_cache(index)
-        if self._row_lengths_cache is None:
-            self._row_lengths_cache = row_lengths
+        self._row_lengths_cache = row_lengths
         return index
 
     def _get_columns(self):
@@ -4050,7 +4049,7 @@ class PandasDataframe(
                     ):
                         new_lengths = self._get_lengths(new_partitions.T[0], axis)
                     else:
-                        new_lengths = None
+                        new_lengths = self._row_lengths_cache
         else:
             if all(obj.has_materialized_columns for obj in (self, *others)):
                 new_columns = self.columns.append([other.columns for other in others])

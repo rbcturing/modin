@@ -160,7 +160,7 @@ class FileDispatcher(ClassLogger, modin_layer="CORE-IO", log_level=LogLevel.DEBU
         except ModinAssumptionError as err:
             param_name = "path_or_buf" if "path_or_buf" in kwargs else "fname"
             fname = kwargs.pop(param_name)
-            return cls.single_worker_read(fname, *args, reason=str(err), **kwargs)
+            return cls.single_worker_read(fname, *args, **kwargs)
         # TextFileReader can also be returned from `_read`.
         if not AsyncReadMode.get() and hasattr(query_compiler, "dtypes"):
             # at the moment it is not possible to use `wait_partitions` function;

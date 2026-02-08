@@ -265,7 +265,7 @@ class TextFileDispatcher(FileDispatcher):
         outside_quotes = True
 
         if num_partitions is None:
-            num_partitions = NPartitions.get() - 1 if pre_reading else NPartitions.get()
+            num_partitions = NPartitions.get()
 
         rows_skipper = cls.rows_skipper_builder(
             f, quotechar, is_quoting=is_quoting, encoding=encoding, newline=newline
