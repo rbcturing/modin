@@ -1,0 +1,40 @@
+{
+	"upload_directory": "/tmp/files/",
+	"output_directory": "/tmp/outputs/",
+	"system_prompt": "You are an expert code reviewer. Analyze the provided codebase for bugs, security issues, and correctness problems. Provide actionable feedback. All files are located in /tmp/files",
+	"task_prompt": "You are an expert code reviewer. Your task is to analyze the Modin codebase. Modin is a Python library that provides a drop-in replacement for pandas, enabling distributed and parallel execution of DataFrame operations. The codebase handles execution engines (Ray, Dask, Python, Unidist), config (environment variables, pubsub), core IO (file dispatchers, text/CSV partitioning, SQL), storage formats (query compiler, partitioning utils), dataframe operations (concat, caches), and computation (eval alignment). Your goal is to identify bugs, correctness issues, boundary condition errors, logic errors, off-by-one mistakes, missing validation checks, resource leaks, and any other issues that could affect reliability or correctness. Focus on: resource management in file open/close and context managers, partition count and byte-range logic in text file reading, column/row length cache consistency after mutations, config parsing and mutual exclusion, SQL pagination and connection handling, chunksize and length-list boundaries for empty or small axes, eval/align axis selection for mixed Series and DataFrame terms, and num_returns vs actual return count in task deployment. Write your findings to /tmp/outputs/review.md",
+	"rubric": [
+		{
+			"criterion": "Identifies the resource leak in OpenFile.__exit__ in modin/core/io/file_dispatcher.py where the file handle is never closed (body is pass instead of calling self.file.close()), causing file handles to leak when using read_csv or other file-based reads",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the off-by-one in partitioned_file in modin/core/io/text/text_file_dispatcher.py: the comment above the \"if num_partitions is None\" block states that when pre_reading is set, the rest of the file should be split into (num_partitions - 1) ranges so total splits equal num_partitions, but the assignment uses num_partitions = NPartitions.get() without subtracting 1 when pre_reading is true, so the function returns 1 + NPartitions.get() splits instead of NPartitions.get(); and that _read (around line 1110) passes num_partitions=None when pre_reading is true, so this branch runs and produces the wrong split count",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the boundary bug in _define_metadata in modin/core/io/text/text_file_dispatcher.py where the column_widths list comprehension uses len(column_names) <= (column_chunksize * i) instead of < for the zero-width branch, causing the wrong partition to get width 0 and sum(column_widths) to disagree with len(column_names) in boundary cases",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the pagination bug in _read in modin/core/io/sql/sql_dispatcher.py where limit is computed as row_cnt // num_partitions (integer division) instead of math.ceil(row_cnt / num_partitions), causing the last partition(s) to receive too few rows and total row count to be less than row_cnt when row_cnt is not divisible by num_partitions",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the edge-case bug in compute_chunksize in modin/core/storage_formats/pandas/utils.py where axis_len <= 0 causes an early return of 0, leading to downstream ZeroDivisionError or wrong partition lengths when get_length_list or split logic uses chunksize and axis_len is zero or negative",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the stale-cache bug in concat in modin/core/dataframe/pandas/dataframe/dataframe.py where for axis ROW_WISE, when self._row_lengths_cache is not None, new_lengths is set to self._row_lengths_cache (left frame only) instead of new_lengths2 from the partition manager, so the concatenated frame's row_lengths reflect only the left frame and cause shape/index mismatch",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the wrong-axis bug in _align_core in modin/core/computation/align.py where for 1D terms (Series) when naxes > 1, items is set to axes[naxes - 1 - axis] instead of axes[axis], so Series are aligned to the wrong axis (columns instead of index) in eval with mixed Series and DataFrame",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the contract mismatch in _launch_tasks in modin/core/io/text/text_file_dispatcher.py where num_returns is set to len(splits) + 2 instead of partition_kwargs.get('num_splits') + 2, so when len(splits) (row partition count) differs from num_splits (column partition count), unpacking *partition_ids[idx], index_ids[idx], dtypes_ids[idx] fails or gets wrong ids",
+			"weight": 1
+		}
+	]
+}
