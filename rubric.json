@@ -1,0 +1,40 @@
+{
+  "upload_directory": "/tmp/files/",
+  "output_directory": "/tmp/outputs/",
+  "system_prompt": "You are an expert code reviewer. Analyze the provided codebase for bugs, security issues, and correctness problems. Provide actionable feedback. All files are located in /tmp/files",
+  "task_prompt": "You are an expert code reviewer. Your task is to analyze the Modin codebase. Modin is a Python library that provides a drop-in replacement for pandas, enabling distributed and parallel execution of DataFrame operations. The codebase handles execution engines (Ray, Dask, Python, Unidist), config (environment variables, pubsub, type decode/verify for int/bool/dict), core IO (file dispatchers, text partitioning, SQL with connection handling and pagination), storage formats (aggregations, merge_partitioning, compute_chunksize), dataframe operations (partition managers, apply_func_to_indices_both_axis, row_lengths/column_widths), and context managers (OpenFile). Your goal is to identify bugs, correctness issues, boundary condition errors, logic errors, off-by-one mistakes, missing validation, config parsing quirks, exception handling gaps, state/cache bugs, resource leaks, and API misuse. Focus on: OpenFile __exit__ not closing the file; SQL _read limit calculation (ceil vs integer division) for partition sizing; CorrCovBuilder build_corr_method index/columns assignment; Engine.get() caching behavior; ProgressBar.put vs BenchmarkMode mutual exclusion order; apply_func_to_indices_both_axis shapes_container write index when part_size is None; NPartitions default vs CpuCount.get vs _get_default; boolean config decode for true/yes/1. Write your findings to /tmp/outputs/review.md",
+  "rubric": [
+    {
+      "criterion": "Identifies the resource-management bug in OpenFile.__exit__ in modin/core/io/file_dispatcher.py: the method does not call self.file.close() (e.g. body is pass or missing close), so the fsspec file handle is never closed when exiting the context manager, causing a file handle leak on every use of OpenFile (e.g. read_csv, read_fwf).",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the pagination bug in _read in modin/core/io/sql/sql_dispatcher.py: limit is computed as row_cnt // num_partitions instead of math.ceil(row_cnt / num_partitions), so when row_cnt is not divisible by num_partitions the last partition gets fewer rows and total rows returned can be less than row_cnt (rows dropped), or partition sizes are inconsistent.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the wrong-variable bug in CorrCovBuilder.build_corr_method in modin/core/storage_formats/pandas/aggregations.py: new_index and new_columns are assigned from copy_columns_cache() and copy_index_cache() in the wrong order (new_index gets columns, new_columns gets index), so the correlation matrix has row labels from column names and column labels from index names; correct assignment is new_index = copy_index_cache(), new_columns = copy_columns_cache().",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the state/caching bug in Engine.get() in modin/config/envvars.py: the early-return check 'if cls._value is not _UNSET: return cls._value' is missing, so every call to Engine.get() recomputes cls._value from config/backend/default instead of returning the cached value; this can cause inconsistent engine selection if env or Backend changes between calls and breaks the intended single-resolution semantics.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the ordering/validation bug in ProgressBar.put() in modin/config/envvars.py: super().put(value) is called before the check 'if value and BenchmarkMode.get(): raise ValueError', so when enabling ProgressBar while BenchmarkMode is True, ProgressBar is set to True first and then ValueError is raised, leaving ProgressBar in an enabled state while the mutual-exclusion contract is violated (both can appear True or state is inconsistent).",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the wrong-index bug in apply_func_to_indices_both_axis in modin/core/dataframe/pandas/partitioning/partition_manager.py: inside compute_part_size, when part_size is None and we compute it from remote_part.length()/width(), the code assigns shapes_container[write_idx] = part_size where write_idx is part_idx+1 (when in bounds) instead of part_idx, so the computed partition size is written to the wrong slot and the correct slot (part_idx) remains None, causing wrong indexer length or cache inconsistency.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the config/default bug in NPartitions._get_default() in modin/config/envvars.py: the method returns CpuCount._get_default() instead of CpuCount.get(), bypassing the get() validation (e.g. <=0 check), so when the raw default is 0 (e.g. in a cgroup or unset env), NPartitions can get 0 and downstream partitioning can fail or behave incorrectly; correct behavior is to use CpuCount.get() so validation applies.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the config-parsing bug in _TYPE_PARAMS[bool] decode in modin/config/pubsub.py: the decode lambda uses value.strip().lower() == \"true\" so only the string \"true\" maps to True; strings \"yes\" and \"1\" (and \"on\") map to False, contradicting the verify set {\"true\", \"yes\", \"1\", \"false\", \"no\", \"0\"} and breaking existing env vars that use MODIN_*=\"yes\" or \"1\" to enable options.",
+      "weight": 1
+    }
+  ]
+}
