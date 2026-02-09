@@ -1,0 +1,40 @@
+{
+	"upload_directory": "/tmp/files/",
+	"output_directory": "/tmp/outputs/",
+	"system_prompt": "You are an expert code reviewer. Analyze the provided codebase for bugs, security issues, and correctness problems. Provide actionable feedback. All files are located in /tmp/files",
+	"task_prompt": "You are an expert code reviewer. Your task is to analyze the Modin codebase. Modin is a Python library that provides a drop-in replacement for pandas, enabling distributed and parallel execution of DataFrame operations. The codebase handles execution engines (Ray, Dask, Python, Unidist), config (environment variables, pubsub, context manager), core IO (file dispatchers, text/CSV partitioning, Parquet, SQL), storage formats (query compiler, partitioning utils, get_length_list), dataframe operations (concat, caches, _prune_partitions), and partition lifecycle (drain_call_queue, length/width caches). Your goal is to identify bugs, correctness issues, boundary condition errors, logic errors, off-by-one mistakes, missing validation checks, resource leaks, error-handling gaps, state leaks, and any other issues that could affect reliability or correctness. Focus on: resource management (file/stream close, TextIOWrapper lifecycle), config context restore and exception handling, partition length-list formulas and sum consistency, sibling config sync and _update_sibling restoration on exception, empty-frame conditions and operator precedence in _prune_partitions, CSV row counting with quoted fields and EOF, Parquet row_lengths vs column widths (length vs width, axis), and partition cache updates (length/width swap in single-call branch). Write your findings to /tmp/outputs/review.md",
+	"rubric": [
+		{
+			"criterion": "Identifies the resource leak in _read in modin/core/io/text/text_file_dispatcher.py: a TextIOWrapper (fio) is created around the file handle f for compute_newline but is never closed; the comment claims \"OpenFile.__exit__ closes f so no need to close fio\" but fio can retain buffered data and should be closed explicitly for correct behavior",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the error-handling bug in the context() function in modin/config/pubsub.py: in the finally block, each var.put(val) is wrapped in try/except that passes on Exception, so if restoring a config value raises (e.g. validation), the exception is swallowed and the original exception from the try block can be lost, and config may be left partially restored",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the off-by-one in get_length_list in modin/core/storage_formats/pandas/utils.py: the else branch uses axis_len - (i + 1) * chunksize instead of axis_len - i * chunksize for the last partition length, so the formula can produce negative or wrong values and sum(length_list) != axis_len",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the state bug in EnvWithSibilings.put() in modin/config/envvars.py: _update_sibling is set to True only inside the try block after sibling.put(), not in a finally block, so when sibling.put() raises an exception _update_sibling remains False and future put() calls will never update the sibling, leaving the two parameters permanently out of sync",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the control-flow bug in _prune_partitions in modin/core/dataframe/pandas/dataframe/dataframe.py: the early-return condition for empty frame uses \"and\" between the first two clauses (has_materialized_index and len(index)==0 and has_materialized_columns and len(columns)==0) instead of \"or\", so a frame with empty index but non-empty columns (or vice versa) does not return early and proceeds to prune, potentially removing non-empty partitions incorrectly",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the edge-case bug in _read_rows in modin/core/io/text/text_file_dispatcher.py: the code that adds one to rows_read when the file pointer ends inside quotes (\"case when EOF\", if not outside_quotes: rows_read += 1) has been removed, so a line ending with an unclosed quote is not counted as a row, causing partition boundaries to shift and wrong row counts or duplicate/missing rows",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the wrong-axis bug in build_query_compiler in modin/core/io/column_stores/parquet_dispatcher.py: row_lengths is built with part.width() instead of part.length() for parts in remote_parts.T[0], so row partition \"lengths\" are actually column widths, causing frame shape mismatch or wrong row count",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the cache swap bug in drain_call_queue in modin/core/execution/unidist/implementations/pandas_on_unidist/partitioning/partition.py: when len(call_queue) == 1, _length_cache is set to new_width and _width_cache to new_length instead of new_length and new_width, so after a single deferred op that changes shape, length() and width() return swapped values",
+			"weight": 1
+		}
+	]
+}
