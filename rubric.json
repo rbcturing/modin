@@ -1,0 +1,40 @@
+{
+	"upload_directory": "/tmp/files/",
+	"output_directory": "/tmp/outputs/",
+	"system_prompt": "You are an expert code reviewer. Analyze the provided codebase for bugs, security issues, and correctness problems. Provide actionable feedback. All files are located in /tmp/files",
+	"task_prompt": "You are an expert code reviewer. Your task is to analyze the Modin codebase. Modin is a Python library that provides a drop-in replacement for pandas, enabling distributed and parallel execution of DataFrame operations. The codebase handles execution engines (Ray, Dask, Python, Unidist), config (environment variables, pubsub, type decode/verify for int/bool/dict), core IO (file dispatchers, text partitioning, SQL with connection handling), storage formats (merge_partitioning, compute_chunksize), dataframe operations (_get_index, row_lengths_cache), partition managers (split_pandas_df_into_partitions), and text parsing (preprocess_func, _define_header_size). Your goal is to identify bugs, correctness issues, boundary condition errors, logic errors, off-by-one mistakes, missing validation, config parsing quirks, exception handling gaps, state/cache bugs, security issues (e.g. logging credentials), and performance regressions. Focus on: config int decode/verify for empty or invalid values, exception context preservation in read fallback, merge_partitioning return value when both frames have caches, logging of connection strings or URL with password in read_sql, slice/range bounds in split_pandas_df_into_partitions, _get_index overwriting row_lengths_cache from cache unconditionally, _define_header_size for empty header list, and preprocess_func cache invalidation. Write your findings to /tmp/outputs/review.md",
+	"rubric": [
+		{
+			"criterion": "Identifies the config parsing bug in modin/config/pubsub.py for _TYPE_PARAMS[int]: decode uses int(value.strip() or 0) so an empty environment variable string is decoded as 0, and verify allows value.strip() == \"\", so e.g. MODIN_CPUS=\"\" or whitespace-only becomes 0 and can cause CpuCount.get() to raise or wrong default; integer config should reject empty string or treat it as unset",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the error-handling bug in FileDispatcher.read in modin/core/io/file_dispatcher.py: when ModinAssumptionError is caught, the code returns single_worker_read(...) without preserving the original exception as __cause__ (the comment notes \"original exception not propagated\"), so callers and logs lose the exception chain and debugging is harder",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the wrong return value in merge_partitioning in modin/core/storage_formats/pandas/utils.py: when both lshape and rshape are not None, the function returns max(len(lshape), len(rshape)) instead of ceil(res_shape / chunk_size), so the number of splits for concat is under-reported and partitioning after concat is wrong",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the security/logging bug in _read in modin/core/io/sql/sql_dispatcher.py: get_logger().debug(\"read_sql connection: %s\", getattr(con, \"args\", con)) logs connection arguments which may include the connection URL with password (e.g. when con is ModinDatabaseConnection and args contains the URL string), exposing credentials in debug logs",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the off-by-one in split_pandas_df_into_partitions in modin/core/execution/ray/implementations/pandas_on_ray/partitioning/partition_manager.py: the row loop uses range(0, len(df) + 1, row_chunksize) instead of range(0, len(df), row_chunksize), producing one extra iteration and an extra partition with slice past the end of the dataframe (e.g. slice(12, 16) for 10 rows), leading to an extra empty or out-of-bounds partition",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the state/cache bug in _get_index in modin/core/dataframe/pandas/dataframe/dataframe.py: when has_index_cache is true, the code sets self._row_lengths_cache = row_lengths unconditionally (without checking if _row_lengths_cache is None), so a previously computed or correct row_lengths_cache can be overwritten by possibly stale lengths from the index cache, causing partition length inconsistency",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the edge-case bug in _define_header_size in modin/core/io/text/text_file_dispatcher.py: when header is an iterable (e.g. list) and not a string, the code does header_size += 1 when len(header) == 0 instead of raising or using 0; treating empty list as one header row is wrong and can break skiprows/partitioning for read_csv(header=[])",
+			"weight": 1
+		},
+		{
+			"criterion": "Identifies the performance regression in preprocess_func in modin/core/io/text/text_file_dispatcher.py: the method sets cls._parse_func = None at the start, so the cache is always cleared and the next line always recomputes cls._parse_func = cls.put(cls.parse); the cache is never used and every read pays the cost of re-serializing the parse function",
+			"weight": 1
+		}
+	]
+}
