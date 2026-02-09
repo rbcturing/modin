@@ -1,0 +1,40 @@
+{
+  "upload_directory": "/tmp/files/",
+  "output_directory": "/tmp/outputs/",
+  "system_prompt": "You are an expert code reviewer. Analyze the provided codebase for bugs, security issues, and correctness problems. Provide actionable feedback. All files are located in /tmp/files",
+  "task_prompt": "You are an expert code reviewer. Your task is to analyze the Modin codebase. Modin is a Python library that provides a drop-in replacement for pandas, enabling distributed and parallel execution of DataFrame operations. The codebase handles config context managers (pubsub.context), exception propagation in read fallbacks, text partitioning (partitioned_file, pre_reading), storage format utils (compute_chunksize, get_length_list, merge_partitioning), dataframe concat and cache handling (_row_lengths_cache), and _get_index cache updates. Your goal is to identify bugs, correctness issues, exception handling gaps, state/cache bugs, off-by-one and boundary errors, and config restore behavior. Focus on: context() finally block and restore exceptions; FileDispatcher.read and ModinAssumptionError handling; partitioned_file num_partitions when pre_reading is set; compute_chunksize when axis_len is 0; get_length_list last-partition formula; concat ROW_WISE when partition length caches are not all materialized; merge_partitioning return value when both frames have caches; _get_index overwriting _row_lengths_cache. Write your findings to /tmp/outputs/review.md",
+  "rubric": [
+    {
+      "criterion": "Identifies the error-handling bug in context() in modin/config/pubsub.py: in the finally block, each var.put(val) is wrapped in try/except that catches Exception and passes, so when restoring config values after the body raises, any exception from put() (e.g. validation error or callback) is swallowed; the original exception may be preserved but restore is partial (state leak) and the user never sees the restore failure.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the off-by-one/control-flow bug in partitioned_file in modin/core/io/text/text_file_dispatcher.py: when num_partitions is None, the code sets num_partitions = NPartitions.get() even when pre_reading is set, instead of NPartitions.get() - 1; one partition is consumed by the pre-read so the rest of the file should be split into N-1 ranges; using N produces one extra split and causes mismatch between number of splits and partition slots (e.g. duplicate or missing data, index length mismatch) when read_csv uses skiprows that set pre_reading.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the error-handling bug in FileDispatcher.read in modin/core/io/file_dispatcher.py: when ModinAssumptionError is caught, the code calls single_worker_read(fname, *args, **kwargs) without passing reason=str(err), so the original failure reason is not passed to the fallback path and logs or user-facing messages lose the root cause, making debugging harder.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the numeric/edge-case bug in compute_chunksize in modin/core/storage_formats/pandas/utils.py: when axis_len == 0 the function returns 0 (early return) instead of applying the normal formula with max(chunksize, min_block_size); downstream code that assumes chunksize > 0 (e.g. division by chunksize or get_length_list) can raise ZeroDivisionError or produce invalid length lists for empty axes.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the off-by-one bug in get_length_list in modin/core/storage_formats/pandas/utils.py: in the else branch for the last partition length the code uses axis_len - (i+1)*chunksize instead of axis_len - i*chunksize; for the last partition this can yield negative or wrong length, so sum(length_list) != axis_len and downstream splitting or indexing is incorrect when axis_len is not divisible by chunksize.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the stale-cache bug in concat() in modin/core/dataframe/pandas/dataframe/dataframe.py (ROW_WISE branch): when new_lengths is not set and not all new partitions have _length_cache materialized, the code sets new_lengths = self._row_lengths_cache (the left/first frame's row lengths) instead of None; the concatenated frame then has row_lengths from only the first frame, so sum(row_lengths) != actual number of rows and len(df) or partitioning is wrong when concatenating multiple frames.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the wrong-return bug in merge_partitioning in modin/core/storage_formats/pandas/utils.py: when lshape and rshape are both not None, the function returns max(len(lshape), len(rshape)) instead of ceil(res_shape / chunk_size) where res_shape = sum(lshape) + sum(rshape) and chunk_size from compute_chunksize; the number of splits for concat is under-reported and partitioning after concat is wrong.",
+      "weight": 1
+    },
+    {
+      "criterion": "Identifies the state/cache bug in _get_index in modin/core/dataframe/pandas/dataframe/dataframe.py: the code sets self._row_lengths_cache = row_lengths unconditionally (no check for self._row_lengths_cache is None); when index comes from cache (has_index_cache) the cached lengths may be stale, so overwriting a correct _row_lengths_cache with stale lengths from the index cache causes row_lengths to be inconsistent with actual partition layout after mutations.",
+      "weight": 1
+    }
+  ]
+}
