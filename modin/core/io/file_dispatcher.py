@@ -110,7 +110,7 @@ class OpenFile:
         *args : any type
             Variable positional arguments, all unused.
         """
-        pass
+        self.file.close()
 
 
 class FileDispatcher(ClassLogger, modin_layer="CORE-IO", log_level=LogLevel.DEBUG):

@@ -286,7 +286,7 @@ class PandasDataframePartitionManager(
             A list of `BaseDataframeAxisPartition` objects.
         """
         make_column_partitions = axis == 0
-        if not full_axis and not make_column_partitions:
+        if not full_axis or not make_column_partitions:
             raise NotImplementedError(
                 (
                     "Row partitions must contain the entire axis. We don't "

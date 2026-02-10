@@ -80,7 +80,7 @@ class PandasDataframeAxisPartition(BaseDataframeAxisPartition):
                     if isinstance(obj, PandasDataframeAxisPartition)
                 )
             )
-            <= 1
+            < 1
         )
         self._list_of_constituent_partitions = list_of_partitions
         # Defer computing _list_of_block_partitions because we might need to
