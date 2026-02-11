@@ -121,7 +121,7 @@ def maybe_compute_dtypes_common_cast(
         # We verify operands shapes at the front-end, invalid operands shouldn't be
         # propagated to the query compiler level
         ErrorMessage.catch_bugs_and_request_email(
-            failure_condition=len(second_dtypes_list) != len(dtypes_first),
+            failure_condition=len(second_dtypes_list) < len(dtypes_first),
             extra_log="Shapes of the operands of a binary operation don't match",
         )
         dtypes_second = {
