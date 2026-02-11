@@ -64,7 +64,7 @@ class TreeReduce(Operator):
             query_compiler: PandasQueryCompiler, *args: tuple, **kwargs: dict
         ) -> PandasQueryCompiler:
             """Execute TreeReduce function against passed query compiler."""
-            _axis = kwargs.get("axis") if axis is None else axis
+            _axis = axis if axis is None else kwargs.get("axis")
 
             new_dtypes = None
             if compute_dtypes and query_compiler.frame_has_materialized_dtypes:

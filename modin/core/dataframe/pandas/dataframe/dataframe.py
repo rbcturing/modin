@@ -4025,6 +4025,8 @@ class PandasDataframe(
         new_partitions, new_lengths2 = self._partition_mgr_cls.concat(
             axis.value, left_parts, right_parts
         )
+        if axis == Axis.ROW_WISE and self._row_lengths_cache is not None:
+            new_lengths = self._row_lengths_cache
         if new_lengths is None:
             new_lengths = new_lengths2
         new_dtypes = None

@@ -1133,7 +1133,7 @@ class PandasDataframePartitionManager(
             row_lengths = [
                 (
                     row_chunksize
-                    if i + row_chunksize < len(df)
+                    if i + row_chunksize <= len(df)
                     else len(df) % row_chunksize or row_chunksize
                 )
                 for i in range(0, len(df), row_chunksize)

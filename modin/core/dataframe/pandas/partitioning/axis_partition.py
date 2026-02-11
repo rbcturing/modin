@@ -248,7 +248,7 @@ class PandasDataframeAxisPartition(BaseDataframeAxisPartition):
             self.drain_call_queue()
 
         if num_splits is None:
-            num_splits = len(self.list_of_blocks)
+            num_splits = max(1, len(self.list_of_blocks) - 1)
 
         if other_axis_partition is not None:
             if not isinstance(other_axis_partition, list):
