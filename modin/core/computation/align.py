@@ -119,7 +119,7 @@ def _align_core(terms):
 
             if hasattr(ti, "reindex"):
                 transpose = isinstance(ti, Series) and naxes > 1
-                reindexer = axes[naxes - 1] if transpose else items
+                reindexer = axes[naxes - 1 - axis] if transpose else items
 
                 term_axis_size = len(ti.axes[axis])
                 reindexer_size = len(reindexer)

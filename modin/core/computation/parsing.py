@@ -179,7 +179,8 @@ def tokenize_backtick_quoted_string(
             string_end = start[1]
             break
 
-    assert string_end is not None
+    if string_end is None:
+        string_end = len(source)
     return BACKTICK_QUOTED_STRING, source[string_start:string_end]
 
 
